@@ -2,8 +2,43 @@ from __future__ import annotations
 
 from uuid import uuid4
 
+import pytest
+
+from app.config import Settings
 from app.db.models import AuthSession, User
 from app.services import auth_service
+
+
+def test_settings_parse_deployed_web_origins(monkeypatch):
+    monkeypatch.setenv(
+        "ALLOWED_ORIGINS",
+        " https://life-teachings.vercel.app/, https://preview.example.com ",
+    )
+
+    settings = Settings(database_url="sqlite://")
+
+    assert settings.allowed_origins == [
+        "https://life-teachings.vercel.app",
+        "https://preview.example.com",
+    ]
+
+
+def test_production_settings_require_explicit_cors_origins(monkeypatch):
+    monkeypatch.delenv("ALLOWED_ORIGINS", raising=False)
+
+    with pytest.raises(ValueError, match="ALLOWED_ORIGINS must be configured"):
+        Settings(
+            database_url="sqlite://",
+            environment="production",
+            jwt_secret="a" * 32,
+        )
+
+
+def test_settings_reject_wildcard_cors_origin(monkeypatch):
+    monkeypatch.setenv("ALLOWED_ORIGINS", "*")
+
+    with pytest.raises(ValueError, match="explicit web origins"):
+        Settings(database_url="sqlite://")
 
 
 def test_signup_creates_hashed_password_and_login_returns_session(test_context):

@@ -157,3 +157,9 @@ This local setup is for functional and quality testing, not high-concurrency hos
 ## Architecture
 
 See `ARCHITECTURE.md` for the full production design.
+
+## Free cloud demo deployment
+
+For a low-traffic demo using free tiers, see [`docs/deployment.md`](docs/deployment.md).
+Provider availability and free-tier terms can change; this setup is not intended
+for production scale.

@@ -11,5 +11,6 @@ __pycache__/
 .venv/
 venv/
 apps/api/data/qdrant/
+infrastructure/docker/oracle.env
 .DS_Store
 npm-debug.log*

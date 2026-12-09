@@ -1,3 +1,4 @@
+import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -32,3 +33,6 @@ app.include_router(rag_router)
 app.include_router(journal_router)
 app.include_router(admin_router)
 app.include_router(me_router)
+
+if __name__ == "__main__":
+    uvicorn.run("main:app", host="localhost", port=8000, reload=True)
