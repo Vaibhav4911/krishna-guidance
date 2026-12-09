@@ -1,9 +1,20 @@
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from dotenv import load_dotenv
 
 load_dotenv()
+
+
+def _configured_origins() -> list[str]:
+    configured = os.getenv("ALLOWED_ORIGINS")
+    if configured is None:
+        return ["http://localhost:3000", "http://127.0.0.1:3000"]
+    return [
+        origin.strip().rstrip("/")
+        for origin in configured.split(",")
+        if origin.strip()
+    ]
 
 
 @dataclass(frozen=True)
@@ -33,13 +44,15 @@ class Settings:
     qdrant_collection: str = os.getenv(
         "QDRANT_COLLECTION", "bhagavad_gita_sanskrit"
     )
-    allowed_origins: list[str] = None
+    allowed_origins: list[str] = field(default_factory=_configured_origins)
 
     def __post_init__(self):
-        if self.allowed_origins is None:
-            object.__setattr__(self, "allowed_origins", ["http://localhost:3000", "http://127.0.0.1:3000"])
         if not self.database_url:
             raise ValueError("DATABASE_URL must be configured.")
+        if not self.allowed_origins or "*" in self.allowed_origins:
+            raise ValueError("ALLOWED_ORIGINS must contain explicit web origins.")
+        if self.environment == "production" and os.getenv("ALLOWED_ORIGINS") is None:
+            raise ValueError("ALLOWED_ORIGINS must be configured in production.")
         if self.jwt_ttl_minutes <= 0:
             raise ValueError("JWT_TTL_MINUTES must be positive.")
         if self.llm_embedding_dimensions <= 0:
