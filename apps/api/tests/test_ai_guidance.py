@@ -2,6 +2,8 @@ import json
 from types import SimpleNamespace
 from uuid import uuid4
 
+import pytest
+
 from app.db.models import User
 from app.routes import chat, rag
 from app.schemas import ChatMessageRequest
@@ -724,6 +726,41 @@ def test_vector_retrieval_resolves_qdrant_hits_to_local_corpus_verses(monkeypatc
     monkeypatch.setattr(sanskrit_rag_service, "corpus_sha256", lambda: "verified-hash")
 
     assert sanskrit_rag_service.retrieve_sanskrit_verses("karma", limit=1) == [verse]
+
+
+def test_vector_retrieval_rejects_stale_corpus_index(monkeypatch):
+    verse = get_sanskrit_verse(2, 47)
+    assert verse is not None
+    stale_payload = {
+        "corpus_sha256": "stale-hash",
+        "verse_id": verse.verse_id,
+    }
+
+    class FakeQdrantClient:
+        def collection_exists(self, collection_name):
+            return True
+
+        def query_points(self, **kwargs):
+            return SimpleNamespace(points=[SimpleNamespace(payload=stale_payload)])
+
+    monkeypatch.setattr(
+        sanskrit_rag_service, "get_qdrant_client", lambda: FakeQdrantClient()
+    )
+    monkeypatch.setattr(
+        sanskrit_rag_service, "retrieve_related_passages", lambda query, limit: []
+    )
+    monkeypatch.setattr(
+        sanskrit_rag_service,
+        "embed_texts",
+        lambda texts: [[0.1] for _ in texts],
+    )
+    monkeypatch.setattr(sanskrit_rag_service, "corpus_sha256", lambda: "current-hash")
+
+    with pytest.raises(
+        sanskrit_rag_service.SanskritIndexUnavailableError,
+        match="Sanskrit verse index is stale",
+    ):
+        sanskrit_rag_service.retrieve_sanskrit_verses("karma", limit=1)
 
 
 def test_chapter_translation_signal_can_retrieve_verse_missing_from_global_hits(
